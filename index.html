@@ -40,7 +40,7 @@ details{font-size:13px;color:var(--mut)}details code{color:var(--fg)}
 <code>shape + DOT</code> adds segments, <code>shape - A</code> removes them<br>
 <code>display[i] = 7</code> or <code>= "H"</code> shows a built-in glyph, <code>glyph("H")</code> returns it<br>
 <code>print(123.5)</code> right-aligned text · <code>clear()</code> blanks all<br>Glyphs: 0–9, nearly all letters A–Z (any case), <code>-</code> <code>_</code> <code>!</code> <code>?</code><br>
-<code>every 100:</code> block repeats every 100 ms<br><code>wait(500)</code> pauses the program for 500 ms<br>Editor: Enter keeps your indent and adds 4 spaces after a line ending in <code>:</code>; Backspace removes 4 spaces at a time.<br>
+<code>every 100:</code> block repeats every 100 ms<br><code>wait(500)</code> pauses the program for 500 ms<br><code>tone(440, 250)</code> beeps at 440 Hz for 250 ms (it doesn't pause the program; <code>Tone</code> works too)<br>Editor: Enter keeps your indent and adds 4 spaces after a line ending in <code>:</code>; Backspace removes 4 spaces at a time.<br>
 <code>def on_key(k):</code> runs on key press ("0"–"9", ".", "+", "-", "*", "/", "=", "C")<br><br>
 Python-style: indentation blocks, <code>if/elif/else</code>, <code>while</code>, <code>for x in range(n)</code>, <code>def</code>/<code>return</code>, <code>global</code>, <code>and/or/not/in</code>, lists, strings, <code>+= -= *= /=</code>, <code>#</code> comments. Builtins: len str int float range abs min max round random.</details>
 </div></div>
@@ -72,6 +72,7 @@ const DISPLAY={};
 const BUILT=Object.assign(Object.create(null),{display:DISPLAY,DOT:new Seg("."),glyph,digit:glyph,str:pystr,
 segment:(...a)=>new Seg(a.map(x=>x instanceof Seg?x.s:fail("segment() only takes A–G and DOT")).join("")),
 clear:()=>{for(let d=0;d<N;d++)setDigit(d,new Seg(""))},
+tone:(hz,ms)=>{hz=num(hz);ms=num(ms);if(hz<20||hz>20000)fail("tone: frequency must be 20–20000 Hz");if(ms<=0||ms>5000)fail("tone: time must be 1–5000 ms");beep(hz,ms)},
 wait:ms=>{const e=epoch;return new Promise(r=>setTimeout(r,num(ms))).then(()=>{if(e!==epoch)throw CANCEL;steps=0})},
 print:x=>{const cells=[];for(const ch of pystr(x)){if(ch==="."&&cells.length)cells[cells.length-1].dot=true;else cells.push({ch:ch==="."?" ":ch,dot:ch==="."})}
 if(cells.length>N)fail("print: too long for "+N+" digits");const gs=cells.map(c=>new Seg(glyph(c.ch).s+(c.dot?".":"")));BUILT.clear();gs.forEach((g,i)=>setDigit(N-gs.length+i,g))},
@@ -82,6 +83,13 @@ abs:x=>Math.abs(num(x)),round:(x,n=0)=>{const m=10**n;return Math.round(num(x)*m
 min:(...a)=>Math.min(...(a.length===1?a[0]:a)),max:(...a)=>Math.max(...(a.length===1?a[0]:a)),
 range:(a,b,c=1)=>{if(b===undefined){b=a;a=0}if(!c)fail("range step can't be 0");const r=[];for(let i=a;c>0?i<b:i>b;i+=c){r.push(i);if(r.length>100000)break}return r}});
 for(const k of SEGS)BUILT[k]=new Seg(k);
+BUILT.Tone=BUILT.tone;
+let AC=null;
+function audio(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}return AC}
+["pointerdown","keydown"].forEach(v=>addEventListener(v,audio));
+function beep(hz,ms){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime,d=ms/1000;o.type="square";o.frequency.value=hz;
+g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.12,t+0.005);g.gain.setValueAtTime(0.12,t+Math.max(0.006,d-0.01));g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+0.02)}
 // ---------- lexer / parser ----------
 function lex(src){const L=[];src.split("\n").forEach((raw,i)=>{const ind=raw.match(/^[ \t]*/)[0].replace(/\t/g,"    ").length,body=raw.trim(),T=[];
 const re=/\s*(?:(#.*)|(\d+(?:\.\d+)?)|([A-Za-z_]\w*)|("[^"]*"|'[^']*')|(\/\/|==|!=|<=|>=|\+=|-=|\*=|\/=|[-+*\/%()\[\],:=<>]))/y;let pos=0,m;
@@ -316,6 +324,14 @@ while load < 10:
     display[5] = segment()
     wait(166)
     load += 1`,
+"Melody (tone)":`# tone(hz, ms) beeps, wait(ms) spaces the notes
+notes = [262, 294, 330, 349, 392, 440, 494, 523]
+
+for i in range(8):
+    display[i] = segment(A)
+    tone(notes[i], 200)
+    wait(250)
+    display[i] = segment()`,
 "New project (empty)":`# New project
 # A=top  B=top-left  C=top-right  D=middle
 # E=bottom-left  F=bottom-right  G=bottom  DOT=dot
